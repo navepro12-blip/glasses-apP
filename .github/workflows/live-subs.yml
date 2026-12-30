@@ -4,6 +4,7 @@ on:
     branches: [live-subs]
     paths: ['LiveSubs/**', '.github/workflows/live-subs.yml']
   workflow_dispatch:
+permissions: { contents: write }
 jobs:
   build:
     strategy:
@@ -59,3 +60,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'shots-${{ matrix.os }}', path: 'LiveSubs/shots/*' }
+      - name: Put the result on its own branch
+        run: |
+          mkdir /tmp/out && cp LiveSubs-*.ipa /tmp/out/LiveSubs.ipa && cp shots/*.png /tmp/out/
+          echo "1.0.${{ github.run_number }}" > /tmp/out/version.txt
+          cd /tmp/out && git init -q -b live-subs-build && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "LiveSubs 1.0.${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" live-subs-build
