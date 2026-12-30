@@ -23,7 +23,10 @@ final class Model: ObservableObject {
         guard !started else { return receiver.refresh() }
         started = true
         window.onChange = { [weak self] in self?.floating = $0 }
-        gemini.onState = { [weak self] s in self?.state = s; self?.render() }
+        gemini.onState = { [weak self] s in
+            if s != .live { self?.engine.flush() }     // a new session starts a new line
+            self?.state = s; self?.render()
+        }
         gemini.onEvent = { [weak self] e in self?.handle(e) }
         receiver.onConnect = { [weak self] in self?.streamStarted() }
         receiver.onAudio = { [weak self] d in self?.gemini.feed(d) }
