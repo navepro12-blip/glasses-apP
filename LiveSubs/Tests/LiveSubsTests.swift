@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import XCTest
 @testable import LiveSubs
