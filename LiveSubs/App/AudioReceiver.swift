@@ -21,7 +21,7 @@ final class AudioReceiver {
         listener?.cancel()
         let p = NWParameters.tcp
         p.allowLocalEndpointReuse = true
-        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Link.port)!)
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Loopback.port)!)
         guard let l = try? NWListener(using: p) else { return again() }
         listener = l
         l.stateUpdateHandler = { [weak self] st in if case .failed = st { self?.again() } }

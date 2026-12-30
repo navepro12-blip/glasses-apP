@@ -4,7 +4,7 @@ import Foundation
 
 /// The broadcast extension hands raw 16 kHz mono PCM to the app over this loopback port.
 /// (Loopback instead of an App Group: a sideloaded build has no entitlements to rely on.)
-enum Link {
+enum Loopback {
     static let port: UInt16 = 47813
 }
 

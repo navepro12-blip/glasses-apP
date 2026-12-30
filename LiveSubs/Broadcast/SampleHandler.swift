@@ -55,7 +55,7 @@ final class AudioLink {
 
     private func connect() {
         guard !closed else { return }
-        let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Link.port)!, using: .tcp)
+        let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Loopback.port)!, using: .tcp)
         conn = c
         c.stateUpdateHandler = { [weak self, weak c] st in
             guard let self, let c, c === self.conn else { return }
