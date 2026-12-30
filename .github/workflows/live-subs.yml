@@ -6,7 +6,10 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: { run: { working-directory: LiveSubs } }
     steps:
@@ -33,7 +36,7 @@ jobs:
           /usr/libexec/PlistBuddy -c Print Payload/LiveSubs.app/PlugIns/LiveSubsBroadcast.appex/Info.plist
           zip -qry LiveSubs-1.0.${{ github.run_number }}.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: LiveSubs-ipa, path: LiveSubs/LiveSubs-*.ipa }
+        with: { name: 'LiveSubs-ipa-${{ matrix.os }}', path: LiveSubs/LiveSubs-*.ipa }
       - name: Tests
         run: |
           set -o pipefail
@@ -55,4 +58,4 @@ jobs:
           sleep 1; xcrun simctl io $UDID screenshot shots/7-end.png; exit $S
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots, path: 'LiveSubs/shots/*' }
+        with: { name: 'shots-${{ matrix.os }}', path: 'LiveSubs/shots/*' }
