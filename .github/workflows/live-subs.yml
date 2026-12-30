@@ -1,0 +1,58 @@
+name: Live subtitles app
+on:
+  push:
+    branches: [live-subs]
+    paths: ['LiveSubs/**', '.github/workflows/live-subs.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults: { run: { working-directory: LiveSubs } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1)"
+          xcodebuild -version
+          brew install xcodegen >/dev/null 2>&1
+          sed -i '' "s/MARKETING_VERSION: .*/MARKETING_VERSION: \"1.0.${{ github.run_number }}\"/; s/CURRENT_PROJECT_VERSION: .*/CURRENT_PROJECT_VERSION: \"${{ github.run_number }}\"/" project.yml
+          xcodegen generate
+      - name: Build for iPhone
+        run: |
+          set +e
+          xcodebuild -project LiveSubs.xcodeproj -scheme LiveSubs -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1
+          S=$?
+          grep -E "error:" build.log | sort -u | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+          tail -15 build.log; exit $S
+      - name: Package
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/LiveSubs.app Payload/
+          ls -R Payload | head -40
+          /usr/libexec/PlistBuddy -c Print Payload/LiveSubs.app/PlugIns/LiveSubsBroadcast.appex/Info.plist
+          zip -qry LiveSubs-1.0.${{ github.run_number }}.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: LiveSubs-ipa, path: LiveSubs/LiveSubs-*.ipa }
+      - name: Tests
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import sys,json;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcodebuild -project LiveSubs.xcodeproj -scheme LiveSubs -destination "id=$UDID" -derivedDataPath sim test 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|TEST" || { grep -E "error:" test.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+      - name: Whole path on a simulator
+        run: |
+          pip3 install --break-system-packages -q websockets
+          xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b >/dev/null
+          APP=$(find sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -name LiveSubs.app)
+          xcrun simctl install $UDID "$APP"
+          mkdir -p shots
+          SIMCTL_CHILD_LIVESUBS_KEY=test SIMCTL_CHILD_LIVESUBS_URL=ws://127.0.0.1:8765 xcrun simctl launch $UDID com.naveelia.livesubs
+          sleep 6; xcrun simctl io $UDID screenshot shots/1-idle.png
+          python3 ci/mock.py 8 > mock.log 2>&1 & P=$!
+          for i in 2 3 4 5 6; do sleep 3; xcrun simctl io $UDID screenshot shots/$i-live.png; done
+          S=0; wait $P || S=$?; cat mock.log; tail -5 mock.log | while IFS= read -r l; do echo "::notice::$l"; done
+          sleep 1; xcrun simctl io $UDID screenshot shots/7-end.png; exit $S
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: 'LiveSubs/shots/*' }

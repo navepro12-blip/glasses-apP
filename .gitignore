@@ -1,1 +1,7 @@
 *.xcframework/
+
+LiveSubs/*.xcodeproj
+LiveSubs/App/Info.plist
+LiveSubs/Broadcast/Info.plist
+LiveSubs/build
+LiveSubs/sim
